@@ -13,6 +13,8 @@ automatically, with no change to how developers work.
 
 The public demo uses a mock provider. Send the same prompt twice to see the second request served from cache.
 
+Our [early proof of concept](architecture.md#proof-of-concept-honest-status) used off-the-shelf tools and cut cost per run by about 17%, while our own gateway reduced forwarded input from 6,696 to 2,237 tokens across two identical requests in a mock benchmark.
+
 ## In one line
 
 *Same brain, smaller bills* — the autopilot for your AI spend.
