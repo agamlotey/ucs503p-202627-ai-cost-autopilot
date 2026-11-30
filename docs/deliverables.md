@@ -16,6 +16,7 @@ Every item in the project evaluation, in one place, with a link to where it live
 | Deployment diagram | [AI_Cost_Autopilot_Deployment_Diagram.pdf](Diagrams/deployment/AI_Cost_Autopilot_Deployment_Diagram.pdf) | [Design](design.md#deployment-diagram) |
 | Gantt chart | [AI_Cost_Autopilot_Gantt_Chart.pdf](AI_Cost_Autopilot_Gantt_Chart.pdf), [.xlsx](AI_Cost_Autopilot_Gantt_Chart.xlsx) | [Roadmap](roadmap.md#gantt-chart) |
 | Test cases | [AI_Cost_Autopilot_Test_Cases.pdf](AI_Cost_Autopilot_Test_Cases.pdf) | in both reports |
+| Final presentation | [`AI_Cost_Autopilot_Final_ppt.pdf`](https://github.com/agamlotey/ucs503p-202627-ai-cost-autopilot/blob/master/project-report-final/AI_Cost_Autopilot_Final_ppt.pdf) | |
 | Presentation | [AI_Cost_Autopilot_Proposal_ppt.pdf](AI_Cost_Autopilot_Proposal_ppt.pdf) | |
 
 Each diagram has its own folder under
