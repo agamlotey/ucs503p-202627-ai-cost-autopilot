@@ -9,9 +9,11 @@ A proxy that sits between AI coding agents (Cursor, Claude Code, Codex) and the
 LLM they call, and cuts **token cost** and **code exposure** on every request —
 automatically, with no change to how developers work.
 
-> **Status:** early build. The core idea is validated by a proof-of-concept
-> (see [Architecture](architecture.md)); we are now building our own,
-> purpose-built system.
+[Open the live savings dashboard](https://ai-cost-autopilot-demo.onrender.com/){ .md-button }
+
+The public demo uses a mock provider. Send the same prompt twice to see the second request served from cache.
+
+Our [early proof of concept](architecture.md#proof-of-concept-honest-status) used off-the-shelf tools and cut cost per run by about 17%, while our own gateway reduced forwarded input from 6,696 to 2,237 tokens across two identical requests in a mock benchmark.
 
 ## In one line
 
