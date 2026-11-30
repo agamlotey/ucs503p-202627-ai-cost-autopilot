@@ -233,7 +233,8 @@ their part with mocks. The gateway is the only place they meet.
 
 \subsection{Design Diagrams}
 
-\input{diagrams}
+The design is documented with eight UML diagrams. They are collected, with a
+note on what each one shows, in Appendix~\ref{app:artefacts}.
 
 \subsection{Technical Stack}
 
@@ -400,7 +401,7 @@ run either: it needs a paid provider key, and every measurement in this report
 was taken with the mock provider at no cost. Both are carried into Future
 Work.
 
-\input{gantt}
+The semester plan is in Appendix~\ref{app:artefacts}.
 
 
 % =========================================================================
@@ -437,7 +438,8 @@ Figure~\ref{fig:testing} shows how the suites feed continuous integration.
 \subsection{Test Cases}
 \label{sec:testcases}
 
-\input{test-cases}
+Every case, with the area it covers and its result, is listed in
+Appendix~\ref{app:artefacts}.
 
 Measurements use a realistic fixture, \code{notes\_api}: a small but genuine
 service with 10 files, 45 functions and 3,277 tokens, with real imports between
@@ -863,6 +865,30 @@ a coding agent sends without breaking it, and it gives us honest baselines to
 measure every later improvement against. The measurements also changed our plans:
 they showed where the easy percentage figures were misleading, and where the next
 real gains are.
+
+
+% =========================================================================
+% APPENDIX: DIAGRAMS, SCHEDULE, TEST CASES
+% =========================================================================
+\appendix
+\chapter{Design Diagrams, Schedule and Test Cases}
+\label{app:artefacts}
+
+This appendix collects the project's three reference artefacts in one place:
+the eight UML design diagrams, the semester schedule, and every automated test
+case with its result.
+
+\section{UML Design Diagrams}
+
+\input{diagrams}
+
+\section{Project Schedule}
+
+\input{gantt}
+
+\section{Test Cases}
+
+\input{test-cases}
 
 \begin{thebibliography}{9}
 \bibitem{databricks} Databricks, ``Managing AI coding costs at scale,'' Databricks
