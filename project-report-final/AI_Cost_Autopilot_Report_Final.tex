@@ -410,11 +410,11 @@ Work.
 
 \section{Testing Methodology}
 
-The test suite has 90 automated test cases: 41 for the trimmer (28 for trimming
+The test suite has 91 automated test cases: 41 for the trimmer (28 for trimming
 itself, 5 for the baseline benchmark and 8 for the second project), 22 for the
-cache, 13 for the autopilot and 14 for the gateway, most of the last group
+cache, 13 for the autopilot and 15 for the gateway, most of the last group
 sending real HTTP requests through the whole pipeline using the mock provider.
-At the time of writing, 88 pass and 2 are skipped (the two that need the real
+At the time of writing, 89 pass and 2 are skipped (the two that need the real
 embedding model, which is not installed in CI). Section~\ref{sec:testcases}
 lists every case.
 Figure~\ref{fig:testing} shows how the suites feed continuous integration.
@@ -524,6 +524,64 @@ constructor that defers to its base class through \code{super()} still lost the
 base, which is where the work usually is. Both are fixed, and fixing the second
 cost 1.7 percentage points on one task, which is the right trade.
 
+\subsection{Trimmer: does a real model still fix the bug?}
+
+Token counts and the context check are both static. The question they cannot
+answer is whether a real model, given only what the trimmer kept, still writes
+a patch that works.
+
+\code{trimmer/benchmark/agent\_run.py} injects one real bug into
+\code{ledger\_cli}, confirms the project's own suite now fails, then asks the
+model to fix it twice: once with the whole project, once with the trimmed
+context. Each answer is applied to a fresh copy and judged by the project's own
+13 tests, which are never sent as context. The bug is deliberately \emph{not}
+in the function the task names: the task points at \code{parse\_row}, the fault
+is in \code{LedgerError.\_describe}, two steps away through a constructor and a
+\code{super()} call, which is exactly the case the trimmer used to get wrong.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrr}
+\toprule
+Condition & Tokens sent & Fixed it \\
+\midrule
+Full context    & 2,769 & 13 of 22 trials \\
+Trimmed context & 2,303 (16.8\% fewer) & 13 of 22 trials \\
+\bottomrule
+\end{tabular}
+\caption{A real model against full and trimmed context, judged by the
+         project's own tests (\code{gpt-4o-mini}, 22 trials each).}
+\label{tab:agentrun}
+\end{table}
+
+The same success rate on 16.8\% fewer tokens. Two caveats belong with that
+number. The model succeeds on roughly three runs in five either way, so the
+task sits at the edge of what \code{gpt-4o-mini} can do, and 22 trials cannot
+separate 13 from 11; a single run would have proved nothing, which is why the
+benchmark takes a trial count. The key available to the team could reach only
+that one model.
+
+\subsection{Trimming is not safe without re-expansion}
+
+The first runs of that benchmark looked like a failure of the trimmer: the
+trimmed condition dropped the suite from 13 passing to 5. The cause was not
+missing context. A model asked for the complete contents of a file it was shown
+with elided bodies hands the elision back as if it were code, and applying that
+answer deletes three working functions in \code{dates.py}.
+
+This is a general point about reduction rather than a detail of one benchmark.
+Any gateway that shrinks a request and then writes the model's answer back to
+disk has to restore what it removed. The gateway is the component that replaced
+those bodies, so it is the one that can put them back, and the only one still
+holding the original. The benchmark now re-expands every elided body before
+applying an answer and reports what it restored; with that in place both
+conditions reach the same result. Moving re-expansion out of the benchmark and
+into the gateway is the clearest next piece of engineering work.
+
+It is worth stating plainly that this was found by running the system, not by
+reading it. Measured only in tokens the trimmed condition looked like a
+success; measured by the project's tests it was deleting code.
+
 \subsection{Cache: can similarity be trusted for code?}
 \label{sec:cache-results}
 
@@ -609,6 +667,81 @@ Anthropic (\code{sk-ant-}) formats, the secret scan missed none. It does not fla
 the \code{notes\_api} fixture, ordinary authentication code, or kebab-case text,
 so it does not switch off savings on normal requests.
 
+\subsection{Which component saves what}
+
+Measuring the components separately says nothing about how they combine, and
+they interact: trimming rewrites the prompt, so a cache keyed on the rewritten
+text would turn an exact repeat into a miss. \code{cache/benchmark/compare.py}
+replays the same scripted sessions with each component switched on and off.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Workload & Mode & Provider calls & Input tokens \\
+\midrule
+Exact repeat & Off & 2 & 6,696 \\
+             & Trimmer only & 2 & 4,474 \\
+             & Cache only & 1 & 3,348 \\
+             & \textbf{Both} & \textbf{1} & \textbf{2,237} \\
+\midrule
+Multi-turn   & Off & 2 & 6,712 \\
+             & Trimmer only & 2 & 4,490 \\
+             & Cache only & 2 & 6,712 \\
+             & \textbf{Both} & \textbf{2} & \textbf{4,490} \\
+\bottomrule
+\end{tabular}
+\caption{Each component's contribution on the same sessions.}
+\label{tab:ablation}
+\end{table}
+
+The two rows answer different questions. On an exact repeat the cache does the
+heavy lifting and the trimmer still removes a third of what remains. In a
+multi-turn session the cache contributes nothing at all, because the history
+grows and the full request is never repeated, while the trimmer saves the same
+proportion as before. Neither component subsumes the other, and a single
+headline percentage would hide that.
+
+\subsection{Autopilot: choosing the trim threshold}
+
+The autopilot decides whether a request is worth trimming. That threshold was
+set by measurement rather than taste: each value was run in a fresh gateway
+with the trimmer's own budget held at 1,000 tokens, sending the fixture files
+as separate messages the way a coding agent does.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+Fixture and task & Original & Threshold 500 & Threshold 1,000 & Threshold 4,000 \\
+\midrule
+\code{notes\_api}, fix \code{create\_note}  & 3,348 & 2,237 & 2,237 & 3,348 \\
+\code{ledger\_cli}, fix \code{parse\_row}   & 2,536 & 1,650 & 1,650 & 2,536 \\
+\bottomrule
+\end{tabular}
+\caption{Forwarded input tokens at three policy thresholds.}
+\label{tab:threshold-routing}
+\end{table}
+
+The default stayed at 1,000. Lowering it to 500 changed nothing on these
+fixtures, and raising it to 4,000 skipped trimming on both. Separating 500 from
+1,000 would need requests sized near the cutoff, which is noted as outstanding
+work rather than claimed.
+
+The same exercise checked the safety path end to end. Repeating an ordinary
+request returned the same completion identifier and forwarded no tokens, while
+a request carrying a synthetic credential was trimmed both times, returned
+different identifiers and never touched the cache: secrets are neither read
+from nor written to it, and trimming still applies, because trimming stores
+nothing and sends less code to the provider.
+
+One consequence surfaced late. A flagged request still appears in the live
+dashboard's activity feed, and the feed shows the first line of the prompt, so
+a credential on that line would have been displayed. The gateway now reuses the
+policy's own decision to replace the preview with ``Sensitive request''. The
+lesson generalises: a safety rule is only as good as every surface that
+displays the data it protects.
+
 \subsection{End-to-end demonstration}
 
 The demo script (\code{python demo.py}) replays a scripted session of six requests
@@ -658,9 +791,10 @@ predicting savings on other workloads.
 The prototype runs end to end: an OpenAI-compatible gateway with a mock provider,
 a compiler-aware trimmer for Python that follows dependencies across files, a
 cache that reuses exact repeats and prose paraphrases while refusing similarity
-matches for code, and an autopilot that never caches secrets. It has 90
+matches for code, and an autopilot that never caches secrets. It has 91
 automated test cases running in CI, design documentation on the project site
-with eight UML diagrams, and two realistic fixture projects for measurement.
+with eight UML diagrams, two realistic fixture projects for measurement, and a
+publicly hosted demo of the gateway and its live savings dashboard.
 
 \section{Key Findings}
 
@@ -679,6 +813,12 @@ with eight UML diagrams, and two realistic fixture projects for measurement.
           with a general-purpose embedding model, so code must use exact matching.
     \item Cache savings equal the repetition rate of the workload, and whole-request
           matching rarely hits in multi-turn sessions.
+    \item Given only the trimmed context, a real model fixed a real bug as
+          often as it did with the whole project, judged by that project's own
+          tests, on 16.8\% fewer tokens.
+    \item Reduction is not safe on its own: a gateway that shrinks a request
+          and writes the answer back must restore what it removed, or it
+          deletes working code.
 \end{enumerate}
 
 \section{Limitations}
@@ -690,11 +830,16 @@ with eight UML diagrams, and two realistic fixture projects for measurement.
     \item Metrics (DFD process 6.0) are recorded in memory for the live dashboard, but not yet persisted.
     \item The trimmer's savings are measured on two fixture projects and five
           tasks, all written by the team; no third-party codebase has been used.
-    \item No run through a real coding agent against a live provider has been
-          made, so the end-to-end claim rests on the mock provider. The second
-          fixture ships a test suite precisely so that such a run can be judged
-          by the project's own tests, but it needs a provider key.
-    \item The autopilot's own measured results are not yet included.
+    \item The live-model comparison used one model, \code{gpt-4o-mini}, on one
+          task, because that was the only model the available key could reach.
+          It succeeds about three runs in five on that task, so 22 trials
+          cannot distinguish a small difference between the two conditions.
+    \item Re-expansion of elided bodies lives in the benchmark, not in the
+          gateway, so the deployed gateway is still unsafe for a workflow that
+          writes the model's answer back to disk.
+    \item The hosted demo runs with the mock provider on a free tier that
+          sleeps when idle, and its activity feed is public, so it shows every
+          visitor's prompt preview.
 \end{itemize}
 
 \section{Future Work and Recommendations}
